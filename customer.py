@@ -1,35 +1,45 @@
 import cv2
 from pyzbar.pyzbar import decode
-import sqlite3
-from fpdf import FPDF
-
-conn = sqlite3.connect("database.db")
-cur = conn.cursor()
+from database import connect_db
+from bill_generator import generate_bill
 
 cart = []
+scanned=set()
 
 cap = cv2.VideoCapture(0)
 
-print("Customer mode: scan products")
+conn = connect_db()
+cur = conn.cursor()
+
+print("Scan products... press Q when finished")
 
 while True:
-    ret, frame = cap.read()
+
+    ret,frame = cap.read()
 
     for barcode in decode(frame):
+
         code = barcode.data.decode("utf-8")
+
+        if code in scanned:
+            continue
+
+        scanned.add(code)
 
         cur.execute("SELECT name,price FROM products WHERE barcode=?", (code,))
         result = cur.fetchone()
 
         if result:
-            name, price = result
-            cart.append((name, price))
+
+            name,price=result
+            cart.append((name,price))
+
             print(f"Added {name} £{price}")
 
         else:
             print("Product not found")
 
-    cv2.imshow("Customer Scanner", frame)
+    cv2.imshow("Customer Scanner",frame)
 
     if cv2.waitKey(1) & 0xFF == ord("q"):
         break
@@ -37,29 +47,16 @@ while True:
 cap.release()
 cv2.destroyAllWindows()
 
-# billing
-total = sum(price for name, price in cart)
+conn.close()
 
-discount = 0
-if len(cart) >= 10:
-    discount = total * 0.10
+# billing calculation
+total=sum(price for name,price in cart)
 
-final = total - discount
+discount=0
 
-# PDF bill
-pdf = FPDF()
-pdf.add_page()
-pdf.set_font("Arial", size=12)
+if len(cart)>=10:
+    discount=total*0.10
 
-pdf.cell(200,10,"STORE BILL",ln=True,align="C")
+final=total-discount
 
-for name, price in cart:
-    pdf.cell(200,10,f"{name} - £{price}",ln=True)
-
-pdf.cell(200,10,f"Total: £{total}",ln=True)
-pdf.cell(200,10,f"Discount: £{discount}",ln=True)
-pdf.cell(200,10,f"Final: £{final}",ln=True)
-
-pdf.output("bill.pdf")
-
-print("Bill generated")
+generate_bill(cart,total,discount,final)

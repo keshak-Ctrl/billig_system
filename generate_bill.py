@@ -1,30 +1,32 @@
-from reportlab.pdfgen import canvas
+from fpdf import FPDF
 import datetime
 
-def generate_pdf(cart,total,discount,final_total):
+def generate_bill(cart,total,discount,final):
 
-    filename = f"bills/bill_{datetime.datetime.now().timestamp()}.pdf"
+    pdf = FPDF()
+    pdf.add_page()
 
-    c = canvas.Canvas(filename)
+    pdf.set_font("Arial",size=12)
 
-    y = 800
-    c.drawString(200, y, "SUPERMARKET BILL")
-    y -= 40
+    pdf.cell(200,10,"SMART STORE BILL",ln=True,align="C")
 
-    for item in cart:
-        name, price = item
-        c.drawString(100, y, f"{name}  -  £{price}")
-        y -= 20
+    date = datetime.datetime.now()
 
-    y -= 20
-    c.drawString(100, y, f"Total: £{total}")
+    pdf.cell(200,10,f"Date: {date}",ln=True)
 
-    y -= 20
-    c.drawString(100, y, f"Discount: £{discount}")
+    pdf.cell(200,10,"--------------------------",ln=True)
 
-    y -= 20
-    c.drawString(100, y, f"Final Total: £{final_total}")
+    for name,price in cart:
+        pdf.cell(200,10,f"{name} - £{price}",ln=True)
 
-    c.save()
+    pdf.cell(200,10,"--------------------------",ln=True)
+
+    pdf.cell(200,10,f"Total: £{total}",ln=True)
+    pdf.cell(200,10,f"Discount: £{discount}",ln=True)
+    pdf.cell(200,10,f"Final: £{final}",ln=True)
+
+    filename = f"bills/bill_{date.timestamp()}.pdf"
+
+    pdf.output(filename)
 
     print("Bill saved:", filename)
